@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "satoru.py", line 15367, in <module>
+    main()
+  File "satoru.py", line 15353, in main
+    mainWindow.__init2__() # fixes bugs
+  File "satoru.py", line 11440, in __init2__
+    self.LoadLevel(curgame, fn, True, 1)
+  File "satoru.py", line 13879, in LoadLevel
+    self.LoadLevel_NSMBU(levelData, areaNum)
+  File "satoru.py", line 13951, in LoadLevel_NSMBU
+    if not Level.load(levelData, areaNum):
+  File "satoru.py", line 2378, in load
+    newarea.load(course, L0, L1, L2, progress)
+  File "satoru.py", line 2529, in load
+    self.LoadSprites() # block 8
+  File "satoru.py", line 2796, in LoadSprites
+    append(obj(data[0], data[1], data[2], data[3] + data[4]))
+  File "satoru.py", line 4244, in __init__
+    self.InitializeSprite()
+  File "satoru.py", line 4390, in InitializeSprite
+    self.setImageObj(imgs[type])
+  File "satoru.py", line 4412, in setImageObj
+    gamedef.getImageClasses()[self.type].loadImages()
+  File "D:\Mods\WiiU\NSMBU\Tools\Satoru\sprites.py", line 920, in loadImages
+    SLib.loadIfNotInImageCache('CoinOutline', 'coin_outline.png')
+  File "D:\Mods\WiiU\NSMBU\Tools\Satoru\spritelib.py", line 106, in loadIfNotInImageCache
+    ImageCache[name] = GetImg(filename)
+  File "D:\Mods\WiiU\NSMBU\Tools\Satoru\spritelib.py", line 97, in GetImg
+    raise RuntimeError('"%s" does not exist' % path)
+RuntimeError: "satorudata/sprites/coin_outline.png" does not exist
