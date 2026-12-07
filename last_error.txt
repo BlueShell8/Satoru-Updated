@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "satoru.py", line 15357, in <module>
+    main()
+  File "satoru.py", line 15343, in main
+    mainWindow.__init2__() # fixes bugs
+  File "satoru.py", line 11430, in __init2__
+    self.LoadLevel(curgame, fn, True, 1)
+  File "satoru.py", line 13869, in LoadLevel
+    self.LoadLevel_NSMBU(levelData, areaNum)
+  File "satoru.py", line 13941, in LoadLevel_NSMBU
+    if not Level.load(levelData, areaNum):
+  File "satoru.py", line 2368, in load
+    newarea.load(course, L0, L1, L2, progress)
+  File "satoru.py", line 2519, in load
+    self.LoadSprites() # block 8
+  File "satoru.py", line 2786, in LoadSprites
+    append(obj(data[0], data[1], data[2], data[3] + data[4]))
+  File "satoru.py", line 4234, in __init__
+    self.InitializeSprite()
+  File "satoru.py", line 4380, in InitializeSprite
+    self.setImageObj(imgs[type])
+  File "D:\Mods\WiiU\NSMBU\Tools\Satoru\sprites.py", line 529, in _set_image_with_controller_cleanup
+    return original_set_image(self, image_class, *args, **kwargs)
+  File "satoru.py", line 4406, in setImageObj
+    self.UpdateDynamicSizing()
+  File "satoru.py", line 4431, in UpdateDynamicSizing
+    self.ImageObj.dataChanged()
+  File "D:\Mods\WiiU\NSMBU\Tools\Satoru\sprites.py", line 6574, in dataChanged
+    elif SLib.Tiles[0x200 * 4] is not None:
+KeyError: 2048
