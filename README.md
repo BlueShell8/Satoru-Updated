@@ -1,4 +1,3 @@
-# This tool is UNFINISHED and NOT MAINTAINED. Use at your own risk.
 Additional note: Run OneTileset Creator (with a 64-bit version of Python, or it runs out of memory) and getPa0s (via command line) before starting Satoru.
 
 Keep in mind that OneTileset Creator may render your computer unusable for the duration of its operation; it constantly opens new windows that are automatically in focus, which makes it impossible to do anything that requires another window to be focused. It may take a while, so don't open it if you need to do something else important soon after.
@@ -19,8 +18,8 @@ A level editor for NSMBU and NSLU, based on Reggie! Next by RoadrunnerWMC, which
 # TODO
 - Get unknown entrance fields figured out
 - Get unknown area fields figured out
-- Improve Yaz0 decompression
-- Sprite images / HD screenshots (a lot of them).
+- Improve Yaz0 decompression Check
+- Sprite images / HD screenshots (a lot of them). Check
 
 # How To Use
 First, download this repo (either by using ```git clone``` or ```git pull``` if you've already cloned it), or by downloading a release, or by just downloading this repo as a whole.
