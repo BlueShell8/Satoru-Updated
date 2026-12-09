@@ -3,7 +3,7 @@
     <version id="v0.8">
         <update name="Satoru Updated v0.9" url="https://github.com/BlueShell8/Satoru-Updated/releases/tag/v0.9">
             <release id="unknown" url="https://github.com/BlueShell8/Satoru-Updated/releases/download/v0.9/satoru_nsmbu_09.7z" />
-            <release id="win" url="https://github.com/BlueShell8/Satoru-Updated/releases/download/v0.9/satoru_nsmbu_09.7z" />
+            <release id="windows" url="https://github.com/BlueShell8/Satoru-Updated/releases/download/v0.9/satoru_nsmbu_09.7z" />
             <release id="source" url="https://github.com/BlueShell8/Satoru-Updated/archive/refs/tags/v0.9.zip" />
         </update>
     </version>
