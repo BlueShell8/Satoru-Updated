@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="latin-1"?>
 <updates>
     <version id="v0.8">
-        <update name="Satoru v0.9" url="info site">
+        <update name="Satoru Updated v0.9" url="info site">
             <release id="unknown" url="normal" />
             <release id="win" url="windows" />
             <release id="source" url="source code" />
