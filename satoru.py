@@ -10714,7 +10714,7 @@ class UpdateDialog(QtWidgets.QDialog):
         self.updateAvailable = False
         self.setWindowTitle(trans.string('Updates', 0))
         self.setWindowIcon(GetIcon('download'))
-        self.setMinimumWidth(256)
+        self.setMinimumWidth(350)
 
         # Create widgets
         self.msgLabel = QtWidgets.QLabel()
@@ -10768,7 +10768,15 @@ class UpdateDialog(QtWidgets.QDialog):
             if releaseType not in data[SatoruVersion][name]:
                 releaseType = 'unknown'
             url = data[SatoruVersion][name][releaseType]['url']
-            self.UpdateUi(True, name, infourl, url)
+
+            # Download changelog content directly and preserve line breaks
+            try:
+                raw_changelog = urllib.request.urlopen(infourl).read(5000).decode('utf-8')
+                changelog_text = '<br>' + raw_changelog.replace('\r\n', '\n').replace('\n', '<br>')
+            except Exception:
+                changelog_text = infourl
+
+            self.UpdateUi(True, name, changelog_text, url)
         else:
             # No update is available
             self.updateAvailable = False
@@ -10822,6 +10830,7 @@ class UpdateDialog(QtWidgets.QDialog):
         else:
             # Updates!
             self.msgLabel.setText(trans.string('Updates', 3, '[name]', name, '[info]', infourl))
+            self.msgLabel.setWordWrap(True)
 
             self.dldBtn.show()
             self.dldBtn.url = url # hacky method
@@ -10879,6 +10888,40 @@ class UpdateDialog(QtWidgets.QDialog):
             time.sleep(8)
 
             self.done.emit()
+
+    class downloader(QtCore.QObject):
+        """
+        An object that downloads the update. Contains signals.
+        """
+        done = QtCore.pyqtSignal()
+        def __init__(self, url):
+            """
+            Initializes it
+            """
+            super().__init__()
+            self.url = url
+
+        def run(self):
+            """
+            Runs the download
+            """
+            local_filename, headers = urllib.request.urlretrieve(self.url)
+
+            if local_filename.startswith('\\'):
+                local_filename = local_filename[1:]
+            dest = os.path.dirname(sys.argv[0])
+
+            if self.url.lower().endswith('.7z'):
+                with py7zr.SevenZipFile(local_filename, mode='r') as archive:
+                    archive.extractall(path=dest)
+            else:
+                with zipfile.ZipFile(local_filename, 'r') as archive:
+                    archive.extractall(dest)
+
+            time.sleep(8)
+
+            self.done.emit()
+
 
 
 
