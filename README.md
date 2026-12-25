@@ -21,7 +21,7 @@ perfekt you are ready to Use it
 - Treeki -- Original creator, Coding
 - Kinnay -- Spritedata
 - Hiccup -- Spritedata
-- BlueShell -- Updated version
+- BlueShell8 -- Updated version
 
 # TODO
 - Get unknown entrance fields figured out
