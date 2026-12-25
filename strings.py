@@ -119,8 +119,9 @@ class SatoruTranslation():
             'AutoSaveDlg': {
                 0: 'Auto-saved backup found',
                 1: 'Satoru has found some level data which wasn\'t saved - possibly due to a crash within the editor or by your computer. Do you want to restore this level?[br][br]If you pick No, the autosaved level data will be deleted and will no longer be accessible.[br][br]Original file path: [path]',
-                2: 'The level has unsaved changes in it.',
-                3: 'Do you want to save them?',
+                2: 'If the level good, have a nice day',
+                3: 'if the level shit, you stay!',
+                4: 'Do you want to save them?',
                 },
             'BGDlg': {
                 0: 'Backgrounds',
@@ -642,11 +643,11 @@ class SatoruTranslation():
                 },
             'Splash': {
                 0: '[current] (Stage [stage])',
-                1: 'Loading layers...',
-                2: 'Loading level data...',
-                3: 'Loading tilesets...',
-                4: 'Loading objects...',
-                5: 'Preparing editor...',
+                1: 'Loading level data...',
+                2: 'Loading tilesets...',
+                3: 'Loading objects...',
+                4: 'loading nsmbulib',
+                5: 'Preparing Satoru'
                 },
             'SpriteDataEditor': {
                 0: 'Modify Selected Sprite Properties',

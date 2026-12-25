@@ -3,7 +3,7 @@ Version_Font:sans-serif
 Version_Font_Bold:True
 Version_Font_Color:5B4DD1
 Version_Font_Size:20
-Version_Position:881,250
+Version_Position:870,260
 Version_Centered:True
 Version_Font_Weight:60
 Loading_Font:sans-serif

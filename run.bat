@@ -5,6 +5,7 @@ echo Requirements:
 echo - Python 3.5, with its directory in the system PATH
 echo - Pillow and PyQt5 for Python 3
 echo - AMD Compress v2.2
+echo - Libyaz0
 echo(
 echo Enjoy!
 
@@ -42,4 +43,4 @@ cmd /k python satoru.py
 :srslygoaway
 @echo OFF
 echo Starting Satoru!
-cmd /k python satoru.py
+cmd /k py -3.5 satoru.py

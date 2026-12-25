@@ -53,6 +53,7 @@ import time
 import urllib.request
 from xml.etree import ElementTree as etree
 import zipfile
+import py7zr
 
 # nsmbulib
 import nsmbulib.Object
@@ -78,10 +79,10 @@ import spritelib as SLib
 import sprites
 from strings import *
 
-SatoruID = 'Satoru Level Editor by Treeki, Tempus, RoadrunnerWMC, MrRean and Grop'
-SatoruVersion = '0.1'
-SatoruVersionShort = 'v0.1 (a)'
-UpdateURL = 'http://rvlution.net/satoru/updates.xml'
+SatoruID = 'Satoru Updated a Level Editor by Treeki, Tempus, RoadrunnerWMC, MrRean, Grop and BlueShell'
+SatoruVersion = '0.9'
+SatoruVersionShort = 'v0.9 (UPDATED)'
+UpdateURL = 'https://raw.githubusercontent.com/BlueShell8/Satoru-Updated/refs/heads/main/updates.xml'
 
 FileTypes = ''
 FileTypes += 'Level Archives (*.sarc *.szs);;'
@@ -10677,11 +10678,17 @@ class UpdateDialog(QtWidgets.QDialog):
                 local_filename = local_filename[1:]
             dest = os.path.dirname(sys.argv[0])
 
-            zipfile.ZipFile(local_filename).extractall(dest)
+            if self.url.lower().endswith('.7z'):
+                with py7zr.SevenZipFile(local_filename, mode='r') as archive:
+                    archive.extractall(path=dest)
+            else:
+                with zipfile.ZipFile(local_filename, 'r') as archive:
+                    archive.extractall(dest)
 
             time.sleep(8)
 
             self.done.emit()
+
 
 
 #####################################################################

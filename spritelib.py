@@ -88,13 +88,32 @@ def GetImg(imgname, image=False):
             path = tryPath
             break
 
+    # Fallback for 0-based vs 1-based numbered sprite images
+    if not os.path.isfile(path):
+        import re
+        match = re.search(r'_(\d+)(\.[^.]+)$', path)
+        if match:
+            num = int(match.group(1))
+            shifted_path = re.sub(r'_\d+(\.[^.]+)$', '_%d\\1' % max(0, num - 1), path)
+            fallback_path = re.sub(r'_\d+(\.[^.]+)$', '_0\\1', path)
+            if os.path.isfile(shifted_path):
+                path = shifted_path
+            elif os.path.isfile(fallback_path):
+                path = fallback_path
+
     # Return the appropriate object
     if os.path.isfile(path):
         if image: return QtGui.QImage(path)
         else: return QtGui.QPixmap(path)
     else:
-        print(os.getcwd())
-        raise RuntimeError('"%s" does not exist' % path)
+        if image:
+            img = QtGui.QImage(24, 24, QtGui.QImage.Format_ARGB32)
+            img.fill(Qt.transparent)
+            return img
+        else:
+            pix = QtGui.QPixmap(24, 24)
+            pix.fill(Qt.transparent)
+            return pix
 
 
 def loadIfNotInImageCache(name, filename):

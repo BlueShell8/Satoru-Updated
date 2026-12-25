@@ -52,25 +52,19 @@ SavingAvailable = AmdCompressAvailable
 
 
 def deswizzleRGBA8(data, w, h):
-    """
-    Swizzled RGBA8 -> unswizzled RGBA8
-    """
-    try:
-        return _cAlgorithms.decodeRGBA8(w, h, data)
-    except Exception: pass
-
+  #  try:
+   #     return _cAlgorithms.decodeRGBA8(w, h, data)
+    # except Exception: pass
     return _deswizzleRGBA8_py(data, w, h)
 
 
 renderRGBA8 = deswizzleRGBA8
 
 
-def _deswizzleRGBA8_py(data, w, h):
-    """
-    Swizzled RGBA8 -> unswizzled RGBA8
-    Based on Wii U GTX Extractor.
-    """
+def _deswizzleRGBA8_py(data, w, h, swizzle=0):
     output = bytearray(w * h * 4)
+    pipe_bank_xor = ((swizzle & 1) << 6) ^ ((swizzle & 6) << 7)
+    max_len = len(data)
 
     for y in range(h):
         for x in range(w):
@@ -82,7 +76,8 @@ def _deswizzleRGBA8_py(data, w, h):
             pos ^= (y & 0xE) << 3
             pos ^= (y & 0x10) << 4
             pos ^= (y & 0x21) << 2
-            pos *= 4
+            pos ^= pipe_bank_xor
+            pos = (pos * 4) % max_len
 
             toPos = (y * w + x) * 4
             output[toPos:toPos + 4] = data[pos:pos + 4]
@@ -123,42 +118,30 @@ def _swizzleRGBA8_py(data, w, h):
     return bytes(output)
 
 
-def renderBC3(data, w, h):
-    """
-    Swizzled BC3 -> unswizzled RGBA8
-    """
-    try:
-        return _cAlgorithms.decodeBC3(w, h, data)
-    except Exception: pass
-
-    return _renderBC3_py(data, w, h)
+def renderBC3(data, w, h, swizzle=0):
+    if swizzle == 0:
+        try:
+            return _cAlgorithms.decodeBC3(w, h, data)
+        except Exception:
+            pass
+    return _renderBC3_py(data, w, h, swizzle)
 
 
-def _renderBC3_py(data, w, h):
-    """
-    Swizzled BC3 -> unswizzled RGBA8
-    Based on Wii U GTX Extractor.
-    """
-    work = deswizzleBC3(data, w, h)
+def _renderBC3_py(data, w, h, swizzle=0):
+    work = deswizzleBC3(data, w, h, swizzle)
 
     try:
-        # AMDCompress is much faster than the pure-Python implementation,
-        # but it isn't always available.
         return _renderBC3_AmdCompress(work, w, h)
     except Exception:
-        raise
-        # Slow Python fallback.
+        pass
 
-        output = bytearray(w * h * 4)
-
-        for y in range(h):
-            for x in range(w):
-                outValue = _calculateRGBAFromBC3AtPosition(w, work, x, y, False)
-
-                outputPos = (y * w + x) * 4
-                output[outputPos:outputPos + 4] = outValue
-
-        return bytes(output)
+    output = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            outValue = _calculateRGBAFromBC3AtPosition(w, work, x, y, False)
+            outputPos = (y * w + x) * 4
+            output[outputPos:outputPos + 4] = outValue
+    return bytes(output)
 
 
 def swizzleBC3(data, w, h):
@@ -192,18 +175,15 @@ def swizzleBC3(data, w, h):
     return bytes(work)
 
 
-def deswizzleBC3(data, w, h):
-    """
-    GTX-swizzled BC3 -> standard BC3.
-    This is the inverse of swizzleBC3().
-    """
+def deswizzleBC3(data, w, h, swizzle=0):
     blobWidth = w // 4
     blobHeight = h // 4
     work = bytearray(w * h)
+    pipe_bank_xor = ((swizzle & 1) << 4) ^ ((swizzle & 6) << 6)
 
     for y in range(blobHeight):
         for x in range(blobWidth):
-            pos = ((y >> 4) * (blobWidth * 16)) & 0xFFFF
+            pos = (y >> 4) * (blobWidth * 16)
             pos ^= (y & 1)
             pos ^= (x & 7) << 1
             pos ^= (x & 8) << 1
@@ -215,12 +195,15 @@ def deswizzleBC3(data, w, h):
             pos ^= (y & 8) << 1
             pos ^= (y & 0x10) << 2
             pos ^= (y & 0x20)
+            pos ^= pipe_bank_xor
 
             toPos = (y * blobWidth + x) * 16
             pos *= 16
             work[toPos:toPos + 16] = data[pos:pos + 16]
 
     return bytes(work)
+
+
 
 
 def _calculateRGBAFromBC3AtPosition(width, pixdata, i, j, noalpha):

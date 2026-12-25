@@ -1,10 +1,8 @@
-
 import io
 import math
 import struct
 
 from . import _common
-
 
 
 def decompress(data):

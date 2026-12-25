@@ -53,6 +53,7 @@ import time
 import urllib.request
 from xml.etree import ElementTree as etree
 import zipfile
+import py7zr
 
 # nsmbulib
 import nsmbulib.Object
@@ -79,9 +80,9 @@ import sprites
 from strings import *
 
 SatoruID = 'Satoru Level Editor by Treeki, Tempus, RoadrunnerWMC, MrRean and Grop'
-SatoruVersion = '0.1'
-SatoruVersionShort = 'v0.1 (a)'
-UpdateURL = 'http://rvlution.net/satoru/updates.xml'
+SatoruVersion = '0.9'
+SatoruVersionShort = 'v0.9 (UPDATED)'
+UpdateURL = 'https://raw.githubusercontent.com/BlueShell8/Satoru-Updated/refs/heads/main/updates.xml'
 
 FileTypes = ''
 FileTypes += 'Level Archives (*.sarc *.szs);;'
@@ -149,7 +150,7 @@ CurrentLevelNameForAutoOpenScript = 'AAAAAAAAAAAAAAAAAAAAAAAAAA'
 OBJECT_FROM_MAIN = 1
 OBJECT_FROM_MEGA = 2
 OBJECT_FROM_EMBED = 3
-Pa0Path = ""
+Pa0Path = 'D:/Mods/WiiU/NSMBU/NSMBUGP0S'
 
 # Game enums
 NewSuperMarioBrosU = 0
@@ -1934,10 +1935,44 @@ def LoadMainTileset(data, name):
         QtWidgets.QMessageBox.warning(None, 'Error', 'The Pa0 tileset could not be loaded:\n' + traceback.format_exc())
         MainObjects = []
 
-    SLib.Tiles = MainObjects
-
     ProcessOverrides(MainObjects, name)
     ProcessPa0Descriptions(MainObjects, name)
+
+    # Build the 256-tile SLib.Tiles grid from Overrides and loaded Pa0 tiles
+    from PIL.ImageQt import ImageQt
+
+    class LegacyTile:
+        def __init__(self, pixmap):
+            self.main = pixmap
+
+    transparent = QtGui.QPixmap(TileWidth, TileWidth)
+    transparent.fill(Qt.transparent)
+
+    SLib.Tiles = [LegacyTile(transparent) for _ in range(256)]
+
+    # First fill with actual tiles from the loaded Pa0 objects
+    for obj in MainObjects:
+        if obj is not None:
+            for tile in obj.allTiles:
+                if tile is not None and tile.image is not None:
+                    img = tile.override if getattr(tile, 'override', None) is not None else tile.image
+                    if hasattr(tile, 'index') and 0 <= tile.index < 256:
+                        SLib.Tiles[tile.index] = LegacyTile(QtGui.QPixmap.fromImage(ImageQt(img)))
+
+    # Apply all 256 override tiles (including Dash Coin outlines at 28 & 31)
+    if Overrides:
+        for idx in range(min(256, len(Overrides))):
+            if Overrides[idx] is not None:
+                SLib.Tiles[idx] = LegacyTile(QtGui.QPixmap.fromImage(ImageQt(Overrides[idx])))
+
+        # Assign the actual brick block texture from MainObjects[15] to slots 48 and 49
+    if len(MainObjects) > 15 and MainObjects[15] is not None:
+        brick_tile = next(MainObjects[15].allTiles, None)
+        if brick_tile is not None and brick_tile.image is not None:
+            brick_pix = QtGui.QPixmap.fromImage(ImageQt(brick_tile.image))
+            SLib.Tiles[48] = LegacyTile(brick_pix)
+            SLib.Tiles[49] = LegacyTile(brick_pix)
+
 
 def LoadLevelTilesets(data1, data2, data3):
     global EmbeddedObjects, EmbeddedObjectsLoadedFrom
@@ -2060,187 +2095,191 @@ def importOneTilesetObject():
     return obj
 
 def ProcessOverrides(objects, name):
-    """
-    Load overridden tiles, if there are any
-    """
     if name not in ['Pa0_jyotyu', 'Pa0_jyotyu_chika', 'Pa0_jyotyu_yougan', 'Pa0_jyotyu_yougan2']:
         return
 
     try:
 
         def setOverride(idx, override):
-            """
-            A helper function to set overrides on a particular object:
-            - Pass an int n and the override will be set to the nth override
-            - Pass a PIL Image and the override will be set to that
-            - Pass an iterable of ints and False's, and the override will be set
-                to the overrides at those indices (False's will be skipped).
-            """
+            if idx >= len(objects) or objects[idx] is None:
+                return
             if isinstance(override, int):
-                # Set the override to the override at that index
-                next(objects[idx].allTiles).override = Overrides[override]
+                tile = next(objects[idx].allTiles, None)
+                if tile is not None:
+                    tile.override = Overrides[override]
             elif isinstance(override, PIL.Image.Image):
-                # Set the override to that image
-                next(objects[idx].allTiles).override = override
+                tile = next(objects[idx].allTiles, None)
+                if tile is not None:
+                    tile.override = override
             else:
-                # Set the overrides to these indices
                 for tile, overrideInner in zip(objects[idx].allTiles, override):
-                    if overrideInner is False: continue # Don't check "if not override" b/c it can be 0, too
+                    if tile is None or overrideInner is False:
+                        continue
                     if isinstance(overrideInner, int):
                         tile.override = Overrides[overrideInner]
                     elif isinstance(overrideInner, PIL.Image.Image):
                         tile.override = overrideInner
 
-        # Images
-        warningImage = 0
+
         brickImage = next(objects[15].allTiles).image
 
-        # Invisible blocks
         for i in range(5, 15):
             setOverride(i, i - 2)
 
-        # All bricks minus the first
-        for i in range(16, 28):
-            setOverride(i, warningImage)
+        setOverride(16, 26)
+        setOverride(17, 27)
+        setOverride(18, 16)
+        setOverride(19, 17)
+        setOverride(20, 18)
+        setOverride(21, 19)
+        setOverride(22, 20)
+        setOverride(23, 21)
+        setOverride(24, 22)
+        setOverride(25, 25)
+        setOverride(26, 23)
+        setOverride(27, 24)
 
-        # Another brick block
-        setOverride(83, brickImage) # 83 is a duplicate of object 15
+        setOverride(83, brickImage)
 
-        # Question/brick block (object 28)
         questTile = next(objects[28].allTiles)
         def setQBlockOverride(contents, override):
             questTile.setContentsOverride(contents, Overrides[override])
-        # 0: ? block: One coin (no override needed)
-        setQBlockOverride(1, 26) # Brick block: One coin
-        setQBlockOverride(2, 27) # Brick block: Ten coins
-        setQBlockOverride(3, 16) # Brick block: Fire flower
-        setQBlockOverride(4, 17) # Brick block: Invincibility star
-        setQBlockOverride(5, 18) # Brick block: 1-UP
-        setQBlockOverride(6, 19) # Brick block: Vine
-        setQBlockOverride(7, 20) # Brick block: Mini mushroom
-        setQBlockOverride(8, 21) # Brick block: Propeller suit
-        setQBlockOverride(9, 22) # Brick block: Penguin suit
-        setQBlockOverride(10, 25) # Brick block: Yoshi
-        setQBlockOverride(11, 23) # Brick block: Ice flower
-        setQBlockOverride(12, 24) # Brick block: Acorn mushroom
-        # 13: ? block: One coin (No override needed)
-        setQBlockOverride(14, 32) # ? block: Fire flower
-        setQBlockOverride(15, 33) # ? block: Invincibility Star
-        setQBlockOverride(16, 34) # ? block: Continuous Star
-        setQBlockOverride(17, 35) # ? block: Vine
-        setQBlockOverride(18, 42) # ? block: Spring
-        setQBlockOverride(19, 36) # ? block: Mini mushroom
-        setQBlockOverride(20, 37) # ? block: Propeller Suit
-        setQBlockOverride(21, 38) # ? block: Penguin Suit
-        setQBlockOverride(22, 41) # ? block: Yoshi
-        setQBlockOverride(23, 39) # ? block: Ice flower
-        setQBlockOverride(24, 40) # ? block: Acorn Mushroom
 
-        # Other (useless) question block objects
-        for i in range(29, 40):
-            setOverride(i, warningImage)
+        # Mauerblöcke (brickContents, object.data 1..12)
+        setQBlockOverride(1, 26)   # One Coin
+        setQBlockOverride(2, 27)   # Ten Coins
+        setQBlockOverride(3, 16)   # Fire Flower
+        setQBlockOverride(4, 17)   # Invincibility Star
+        setQBlockOverride(5, 18)   # 1-UP
+        setQBlockOverride(6, 19)   # Vine
+        setQBlockOverride(7, 20)   # Mini Mushroom
+        setQBlockOverride(8, 21)   # Propeller Mushroom
+        setQBlockOverride(9, 22)   # Penguin Suit
+        setQBlockOverride(10, 25)  # Yoshi
+        setQBlockOverride(11, 23)  # Ice Flower
+        setQBlockOverride(12, 24)  # Acorn Mushroom
 
-        # Colisions
-        setOverride(1, 1)    # Full block
-        setOverride(4, 2)    # Vine stopper
-        setOverride(2, 13)   # Solid-on-top
-        setOverride(3, 14)   # Half block
-        setOverride(82, 45)  # Muncher (hit)
-        setOverride(144, 44) # Muncher (hit) 2
-        setOverride(43, 43)  # Donut lift
+        # Fragezeichen-Blöcke (questionContents, object.data 13..24)
+        setQBlockOverride(13, 30)  # One Coin (Standard ?-Block)
+        setQBlockOverride(14, 32)  # Fire Flower
+        setQBlockOverride(15, 33)  # Invincibility Star
+        setQBlockOverride(16, 34)  # Continuous Star
+        setQBlockOverride(17, 35)  # Vine
+        setQBlockOverride(18, 42)  # Spring
+        setQBlockOverride(19, 36)  # Mini Mushroom
+        setQBlockOverride(20, 37)  # Propeller Mushroom
+        setQBlockOverride(21, 38)  # Penguin Suit
+        setQBlockOverride(22, 41)  # Yoshi
+        setQBlockOverride(23, 39)  # Ice Flower
+        setQBlockOverride(24, 40)  # Acorn Mushroom
 
-        # Conveyor belts
-        # Right, left, right-fast, left-fast
+
+        setOverride(29, 32)
+        setOverride(30, 33)
+        setOverride(31, 34)
+        setOverride(32, 35)
+        setOverride(33, 42)
+        setOverride(34, 36)
+        setOverride(35, 37)
+        setOverride(36, 38)
+        setOverride(37, 41)
+        setOverride(38, 39)
+        setOverride(39, 40)
+
+
+        setOverride(1, 1)
+        setOverride(4, 2)
+        setOverride(2, 13)
+        setOverride(3, 14)
+        setOverride(82, 45)
+        setOverride(144, 44)
+        setOverride(43, 43)
+
         for objNum, overrideStart in ((113, 96), (114, 99), (115, 112), (116, 115)):
             setOverride(objNum, range(overrideStart, overrideStart + 3))
 
-        # Pipes
         def addToListItems(list, num):
             for elem in list:
                 yield elem + num
 
-        for color in (0, 1, 2): # Regular pipes (green / yellow / red)
-            setOverride(56 + 6 * color, addToListItems([0, 1, 16, 17], 48 + 2 * color)) # Up
-            setOverride(57 + 6 * color, addToListItems([0, 1, 16, 17], 64 + 2 * color)) # Down
-            setOverride(58 + 6 * color, addToListItems([0, 1, 16, 17], 71 + 3 * color)) # Left
-            setOverride(59 + 6 * color, addToListItems([0, 1, 16, 17], 72 + 3 * color)) # Right
-            setOverride(60 + 6 * color, addToListItems([0, 1], 64 + 2 * color)) # Vertical center
-            setOverride(61 + 6 * color, addToListItems([0, 16], 72 + 3 * color)) # Horiz. center
+        for color in (0, 1, 2):
+            setOverride(56 + 6 * color, addToListItems([0, 1, 16, 17], 48 + 2 * color))
+            setOverride(57 + 6 * color, addToListItems([0, 1, 16, 17], 64 + 2 * color))
+            setOverride(58 + 6 * color, addToListItems([0, 1, 16, 17], 71 + 3 * color))
+            setOverride(59 + 6 * color, addToListItems([0, 1, 16, 17], 72 + 3 * color))
+            setOverride(60 + 6 * color, addToListItems([0, 1], 64 + 2 * color))
+            setOverride(61 + 6 * color, addToListItems([0, 16], 72 + 3 * color))
 
-        setOverride(75, [54, 70]) # Mini pipes (green)
+        setOverride(75, [54, 70])
         setOverride(76, [70, 86])
         setOverride(77, [104, 105])
-        setOverride(78, [105, 121]) # yes, 121
+        setOverride(78, [105, 121])
         setOverride(79, 70)
         setOverride(80, 105)
 
-        # Pipe joint: normal/mini
         setOverride(74, [102, 103, 118, 119])
         setOverride(81, 120)
 
-        # Coins
-        setOverride(47, 30) # Coin
-        setOverride(48, [30, False, 30]) # NW/SE coin pattern
-        setOverride(49, 30) # Vertical lines of coins
-        setOverride(50, 30) # Horizontal lines of coins
-        setOverride(51, 46) # Blue coin with black background
-        setOverride(52, 29) # Coin outline
-        setOverride(53, [29, False, 29]) # NW/SE coin outline pattern
-        setOverride(54, 28) # Multiplayer coin outline
-        setOverride(55, [28, False, 28]) # NW/SE multiplayer coin outline pattern
+        setOverride(47, 30)
+        setOverride(48, [30, False, 30])
+        setOverride(49, 30)
+        setOverride(50, 30)
+        setOverride(51, 46)
+        setOverride(52, 29)
+        setOverride(53, [29, False, 29])
+        setOverride(54, 28)
+        setOverride(55, [28, False, 28])
 
-        # Flowers / Grass
-        setOverride(117, range(58, 63)) # Grass
-        setOverride(118, 55) # Flowers
+        setOverride(117, range(58, 63))
+        setOverride(118, 55)
         setOverride(119, 56)
         setOverride(120, 57)
-        setOverride(121, 106) # Flowers + grass
+        setOverride(121, 106)
         setOverride(122, 107)
         setOverride(123, 108)
-        setOverride(124, 58) # Grass
+        setOverride(124, 58)
         setOverride(125, 59)
         setOverride(126, 60)
         setOverride(127, 61)
         setOverride(128, 62)
 
-        # Lines
-        setOverride(84, 128) # Horizontal
-        setOverride(85, 63)  # Vertical
-        setOverride(86, 122) # SE corner
-        setOverride(87, 123) # NW corner
-        setOverride(88, [False, 125, 124]) # 1x3 upslope
-        setOverride(89, [False, 126, 127]) # 1x3 downslope
-        setOverride(90, [False, 129]) # 1x2 upslope
-        setOverride(91, [False, 130]) # 1x2 downslope
-        setOverride(92, [False, False, 131, 132]) # 2x2 upslope
-        setOverride(93, [False, False, 133, 134]) # 2x2 downslope
-        setOverride(94, 135) # 1x1 circle
-        setOverride(95, [False, False, False, False, 136, 137, False, 138, 139]) # 3x3 circle
-        setOverride(96,
-            [140, 141, 142, 143, 144, False, False, 145, 146, False, False, 147, 148, 149, 150, 151],
-            ) # 4x4 circle
-        setOverride(97, 136) # 1x1 circle top-left
-        setOverride(98, 137) # 1x1 circle top-right
-        setOverride(99, 138) # 1x1 circle bottom-left
-        setOverride(100, 139) # 1x1 circle bottom-right
-        setOverride(101, [140, 141, 144, False]) # 2x2 circle top-left
-        setOverride(102, [142, 143, False, 145]) # 2x2 circle top-right
-        setOverride(103, [146, False, 148, 149]) # 2x2 circle bottom-left
-        setOverride(104, [False, 147, 150, 151]) # 2x2 circle bottom-right
-        for i in range(8): # Stoppers
+        setOverride(84, 128)
+        setOverride(85, 63)
+        setOverride(86, 122)
+        setOverride(87, 123)
+        setOverride(88, [False, 125, 124])
+        setOverride(89, [False, 126, 127])
+        setOverride(90, [False, 129])
+        setOverride(91, [False, 130])
+        setOverride(92, [False, False, 131, 132])
+        setOverride(93, [False, False, 133, 134])
+        setOverride(94, 135)
+        setOverride(95, [False, False, False, False, 136, 137, False, 138, 139])
+        setOverride(96, [140, 141, 142, 143, 144, False, False, 145, 146, False, False, 147, 148, 149, 150, 151])
+        setOverride(97, 136)
+        setOverride(98, 137)
+        setOverride(99, 138)
+        setOverride(100, 139)
+        setOverride(101, [140, 141, 144, False])
+        setOverride(102, [142, 143, False, 145])
+        setOverride(103, [146, False, 148, 149])
+        setOverride(104, [False, 147, 150, 151])
+        for i in range(8):
             setOverride(105 + i, 152 + i)
-        setOverride(105, 152) # Stopper -- top
-        setOverride(106, 153) # Stopper -- bottom
-        setOverride(107, 154) # Stopper -- left
-        setOverride(108, 155) # Stopper -- right
-        setOverride(109, 156) # Stopper -- top-left
-        setOverride(110, 158) # Stopper -- bottom-left
-        setOverride(111, 157) # Stopper -- top-right
-        setOverride(112, 159) # Stopper -- bottom-right
+        setOverride(105, 152)
+        setOverride(106, 153)
+        setOverride(107, 154)
+        setOverride(108, 155)
+        setOverride(109, 156)
+        setOverride(110, 158)
+        setOverride(111, 157)
+        setOverride(112, 159)
 
     except Exception:
         QtWidgets.QMessageBox.warning(None, 'Error', 'The overrides could not be fully applied to ' + str(name) + '.')
         raise
+
+
 
 def ProcessPa0Descriptions(objects, name):
     """
@@ -2526,6 +2565,17 @@ class AbstractParsedArea(AbstractArea):
         self.tileset0name, ts1, ts2, ts3 = self.LoadTilesetNames() # block 1
         self.LoadOptions() # block 2
         self.LoadEntrances() # block 7
+
+        # Load Pa0 tileset before sprites (with fallback to Pa0Path)
+        ts0data = szsData.get(self.tileset0name)
+        if not ts0data and self.tileset0name and Pa0Path:
+            sarc_file = os.path.join(Pa0Path, self.tileset0name + '.sarc')
+            if os.path.isfile(sarc_file):
+                with open(sarc_file, 'rb') as f:
+                    ts0data = f.read()
+        if ts0data:
+            LoadMainTileset(ts0data, self.tileset0name)
+
         self.LoadSprites() # block 8
         self.LoadZones() # block 10 (also blocks 3, 5, and 6)
         self.LoadLocations() # block 11
@@ -2554,21 +2604,26 @@ class AbstractParsedArea(AbstractArea):
         except:
             pass
 
-        ts0data = ts1data = ts2data = ts3data = None
-        if self.tileset0name in szsData:
-            ts0data = szsData[self.tileset0name]
-        if ts1 in szsData:
-            ts1data = szsData[ts1]
-            del szsData[ts1]
-        if ts2 in szsData:
-            ts2data = szsData[ts2]
-            del szsData[ts2]
-        if ts3 in szsData:
-            ts3data = szsData[ts3]
-            del szsData[ts3]
+        def loadExternalTileset(tsName):
+            if not tsName:
+                return None
+            if tsName in szsData:
+                data = szsData[tsName]
+                del szsData[tsName]
+                return data
+            gamePath = setting('GamePath_NSMBU')
+            if gamePath:
+                for sub in ('', 'Common/actor', '../Common/actor'):
+                    szsPath = os.path.join(gamePath, sub, tsName + '.szs')
+                    if os.path.isfile(szsPath):
+                        with open(szsPath, 'rb') as f:
+                            return nsmbulib.Yaz0.decompress(f.read())
+            return None
 
-        if ts0data:
-            LoadMainTileset(ts0data, self.tileset0name)
+        ts1data = loadExternalTileset(ts1)
+        ts2data = loadExternalTileset(ts2)
+        ts3data = loadExternalTileset(ts3)
+
         try: # Crashes when changing areas
             app.splashScreen.setProgress(trans.string('Splash', 3), 3)
         except:
@@ -2579,6 +2634,23 @@ class AbstractParsedArea(AbstractArea):
             app.splashScreen.setProgress(trans.string('Splash', 3), 4)
         except:
             pass
+
+        # Load the object layers
+        self.layers = [[], [], []]
+
+        if L0 is not None:
+            self.LoadLayer(0, L0)
+        if L1 is not None:
+            self.LoadLayer(1, L1)
+        if L2 is not None:
+            self.LoadLayer(2, L2)
+
+        # Delete self.blocks
+        #del self.blocks
+
+        return True
+
+
 
 
         # Load the object layers
@@ -3010,14 +3082,11 @@ class Area_NSMBU(AbstractParsedArea):
             com.UpdateListItem()
 
     def SaveTilesetNames(self):
-        """
-        Saves the tileset names back to block 1
-        """
         self.blocks[0] = ''.join([
-            self.tileset0name.ljust(32, '\0'),
-            self.tileset1name.ljust(32, '\0'),
-            self.tileset2name.ljust(32, '\0'),
-            self.tileset3name.ljust(32, '\0'),
+            self.tileset0name.split('.')[0].ljust(32, '\0'),
+            self.tileset1name.split('.')[0].ljust(32, '\0'),
+            self.tileset2name.split('.')[0].ljust(32, '\0'),
+            self.tileset3name.split('.')[0].ljust(32, '\0'),
             ]).encode('latin-1')
 
     def SaveOptions(self):
@@ -3029,6 +3098,7 @@ class Area_NSMBU(AbstractParsedArea):
         optstruct.pack_into(buffer, 0, self.unk1, self.unk2, self.wrapedges, self.timelimit, self.unk3, self.unk4, self.unk5, self.unk6, self.unk7, self.timelimit2, self.timelimit3)
         self.blocks[1] = bytes(buffer)
 
+   
     def SaveLayer(self, idx):
         """
         Saves an object layer to a bytes object
@@ -3037,12 +3107,50 @@ class Area_NSMBU(AbstractParsedArea):
         if not layer:
             return None
 
+        layer.sort(key=lambda obj: obj.zValue())
+
+        # Map Satoru Pa0 override picker IDs to retail NSMBU (idx, data) pairs
+        pa0_override_map = {
+            # Brick blocks with contents -> idx 15, data 1..12
+            16: (15, 1),   # One Coin
+            17: (15, 2),   # Ten Coins
+            18: (15, 3),   # Fire Flower
+            19: (15, 4),   # Invincibility Star
+            20: (15, 5),   # 1-UP
+            21: (15, 6),   # Vine
+            22: (15, 7),   # Mini Mushroom
+            23: (15, 8),   # Propeller Mushroom
+            24: (15, 9),   # Penguin Suit
+            25: (15, 10),  # Yoshi
+            26: (15, 11),  # Ice Flower
+            27: (15, 12),  # Acorn Mushroom
+            # Question blocks with contents -> idx 28, data 14..24
+            29: (28, 14),  # Fire Flower
+            30: (28, 15),  # Invincibility Star
+            31: (28, 16),  # Continuous Star
+            32: (28, 17),  # Vine
+            33: (28, 18),  # Spring
+            34: (28, 19),  # Mini Mushroom
+            35: (28, 20),  # Propeller Mushroom
+            36: (28, 21),  # Penguin Suit
+            37: (28, 22),  # Yoshi
+            38: (28, 23),  # Ice Flower
+            39: (28, 24),  # Acorn Mushroom
+        }
+
         offset = 0
         objstruct = struct.Struct('>HhhHHB')
         buffer = bytearray((len(layer) * 16) + 2)
         for obj in layer:
+            obj_data = obj.data
             if obj.from_ == OBJECT_FROM_MAIN:
-                tset, type = 0, obj.idx
+                tset = 0
+                if obj.idx in pa0_override_map:
+                    type, obj_data = pa0_override_map[obj.idx]
+                else:
+                    type = obj.idx
+                    if type == 28 and obj_data == 0:
+                        obj_data = 13  # Standard 1-coin Question Block
             else:
                 tset, type = 1, self.compiledTilesetIdxs[(obj.from_, obj.idx)]
             objstruct.pack_into(buffer,
@@ -3052,7 +3160,7 @@ class Area_NSMBU(AbstractParsedArea):
                                 int(obj.objy),
                                 int(obj.width),
                                 int(obj.height),
-                                int(obj.data))
+                                int(obj_data))
             offset += 16
         buffer[offset] = 0xFF
         buffer[offset + 1] = 0xFF
@@ -3557,22 +3665,27 @@ class ObjectItem(LevelEditorItem):
         self.setToolTip(trans.string('Objects', 0, '[type]', type, '[width]', self.width, '[height]', self.height, '[layer]', self.layer))
 
     def updateObjCache(self):
-        """
-        Updates the rendered object data
-        """
-        self.objdata = self.getObjectDefinition().render(self.width, self.height)
+        obj_def = self.getObjectDefinition()
+        if obj_def is None:
+            self.objdata = []
+            return
+        self.objdata = obj_def.render(self.width, self.height)
+
 
     def getObjectDefinition(self):
-        """
-        Helper method to get the object definition that
-        this object is an instance of
-        """
+       
         if self.from_ == OBJECT_FROM_MAIN:
-            return MainObjects[self.idx]
+            if 0 <= self.idx < len(MainObjects):
+                return MainObjects[self.idx]
+            return None
         elif self.from_ == OBJECT_FROM_EMBED:
-            return EmbeddedObjects[self.idx]
+            if 0 <= self.idx < len(EmbeddedObjects):
+                return EmbeddedObjects[self.idx]
+            return None
         elif self.from_ == OBJECT_FROM_MEGA:
-            return OneTilesetObjects[self.idx]
+            return OneTilesetObjects.get(self.idx, None)
+        return None
+
 
     def UpdateRects(self):
         """
@@ -3637,19 +3750,18 @@ class ObjectItem(LevelEditorItem):
         Paints the object
         """
         global theme
-        
-        if setting('drawSpritesBehindL0'):
-            # Paint the tile
-            desty = 0
-            for row in self.objdata:
-                destx = 0
-                for tile in row:
-                    if tile is not None:
-                        image = tile.reprImage(self.data, item=True)
-                        if image is not None: # None = Blank tile
-                            painter.drawImage(destx * TileWidth, desty * TileWidth, PIL.ImageQt.ImageQt(image))
-                    destx += 1
-                desty += 1
+
+        # Paint the tile
+        desty = 0
+        for row in self.objdata:
+            destx = 0
+            for tile in row:
+                if tile is not None:
+                    image = tile.reprImage(self.data, item=True)
+                    if image is not None: # None = Blank tile
+                        painter.drawImage(destx * TileWidth, desty * TileWidth, PIL.ImageQt.ImageQt(image))
+                destx += 1
+            desty += 1
 
         if self.isSelected():
             painter.setPen(QtGui.QPen(theme.color('object_lines_s'), 1, Qt.DotLine))
@@ -4241,6 +4353,8 @@ class SpriteItem(LevelEditorItem):
         except:
             self.name = 'UNKNOWN'
 
+        self.initialState = 0
+        self.InitializeSprite()
         self.InitializeSprite()
 
         self.setFlag(self.ItemIsMovable, not SpritesFrozen)
@@ -5749,20 +5863,19 @@ class ObjectPickerWidget(QtWidgets.QStackedWidget):
 
 
     def handleMainDropdown(self):
-        """
-        The user changed the tileset in the Main tab
-        """
         name = ['Pa0_jyotyu.sarc', 'Pa0_jyotyu_chika.sarc', 'Pa0_jyotyu_yougan.sarc', 'Pa0_jyotyu_yougan2.sarc'][self.mainTilesetDropdown.currentIndex()]
-        
-        with open(os.path.join(Pa0Path, name), 'rb') as f:
-            data = f.read()
+        short_name = name.split(".")[0]
+
+        if short_name in szsData:
+            data = szsData[short_name]
+        else:
+            with open(os.path.join(Pa0Path, name), 'rb') as f:
+                data = f.read()
 
         LoadMainTileset(data, name)
-        ProcessOverrides(MainObjects, name.split(".")[0])
-        ProcessPa0Descriptions(MainObjects, name.split(".")[0])
+        ProcessOverrides(MainObjects, short_name)
 
         self.mainPicker.Load(MainObjects)
-
         mainWindow.scene.update()
 
 
@@ -6175,7 +6288,10 @@ class ObjectPickerListWidget(QtWidgets.QListView):
             FORCED_MAX_WH = 250    # ... unless that causes the object to be taller or wider than
                                    # this, in which case it will be shrank until it fits this.
 
-            pm = QtGui.QPixmap.fromImage(PIL.ImageQt.ImageQt(nsmbulib.Tile.tilesToImage(obj.render(obj.width, obj.height), useRepr=True)))
+            pil_img = nsmbulib.Tile.tilesToImage(obj.render(obj.width, obj.height), useRepr=True)
+            qimg = PIL.ImageQt.ImageQt(pil_img).copy()
+            pm = QtGui.QPixmap.fromImage(qimg)
+
 
             # Resize objects while imposing a maximum width and height
             st = Qt.SmoothTransformation
@@ -10589,11 +10705,13 @@ class UpdateDialog(QtWidgets.QDialog):
     """
     Dialog to display any available updates
     """
-    def __init__(self):
+    def __init__(self, silent=False):
         """
         Init the dialog
         """
         super().__init__()
+        self.silent = silent
+        self.updateAvailable = False
         self.setWindowTitle(trans.string('Updates', 0))
         self.setWindowIcon(GetIcon('download'))
         self.setMinimumWidth(256)
@@ -10640,16 +10758,22 @@ class UpdateDialog(QtWidgets.QDialog):
         # All right; now handle the results
         if errors:
             # Errors occurred
+            self.updateAvailable = False
             self.UpdateUi('error')
         elif available:
             # Update is available
+            self.updateAvailable = True
             name = list(data[SatoruVersion].keys())[0]
             infourl = data[SatoruVersion][name]['InfoUrl']
+            if releaseType not in data[SatoruVersion][name]:
+                releaseType = 'unknown'
             url = data[SatoruVersion][name][releaseType]['url']
             self.UpdateUi(True, name, infourl, url)
         else:
             # No update is available
+            self.updateAvailable = False
             self.UpdateUi(False)
+
 
     def getTxt(self):
         """
@@ -10745,11 +10869,17 @@ class UpdateDialog(QtWidgets.QDialog):
                 local_filename = local_filename[1:]
             dest = os.path.dirname(sys.argv[0])
 
-            zipfile.ZipFile(local_filename).extractall(dest)
+            if self.url.lower().endswith('.7z'):
+                with py7zr.SevenZipFile(local_filename, mode='r') as archive:
+                    archive.extractall(path=dest)
+            else:
+                with zipfile.ZipFile(local_filename, 'r') as archive:
+                    archive.extractall(dest)
 
             time.sleep(8)
 
             self.done.emit()
+
 
 
 #####################################################################
@@ -11371,7 +11501,7 @@ class SatoruWindow(QtWidgets.QMainWindow):
 
         # set up the window
         super().__init__(None)
-        self.setWindowTitle('Satoru Level Editor')
+        self.setWindowTitle('Satoru Level Editor %s' % SatoruVersion)
         self.setWindowIcon(QtGui.QIcon('satorudata/icon.png'))
         self.setIconSize(QtCore.QSize(16, 16))
         self.setUnifiedTitleAndToolBarOnMac(True)
@@ -12268,7 +12398,7 @@ class SatoruWindow(QtWidgets.QMainWindow):
         """
         Sets the window title accordingly
         """
-        self.setWindowTitle('Satoru Level Editor - %s%s' % (self.fileTitle, (' ' + trans.string('MainWindow', 0)) if Dirty else ''))
+        self.setWindowTitle('Satoru Level Editor v%s - %s%s' % (SatoruVersion, self.fileTitle, (' ' + trans.string('MainWindow', 0)) if Dirty else ''))
 
     def CheckDirty(self):
         """
@@ -15348,15 +15478,24 @@ def main():
             setSetting('GamePath_NSMBU', path)
             break
 
-    # create and show the main window
+        # create and show the main window
     mainWindow = SatoruWindow()
     mainWindow.__init2__() # fixes bugs
     mainWindow.show()
     app.splashScreen.hide()
     del app.splashScreen
+
+    def AutoUpdateCheck():
+        dlg = UpdateDialog(silent=True)
+        if dlg.updateAvailable:
+            dlg.exec_()
+
+    QtCore.QTimer.singleShot(1000, AutoUpdateCheck)
+
     exitcodesys = app.exec_()
     app.deleteLater()
     sys.exit(exitcodesys)
+
 
 if '-generatestringsxml' in sys.argv:
     generateStringsXML = True

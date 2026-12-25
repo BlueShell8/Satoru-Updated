@@ -697,19 +697,23 @@ def createOneTileset(updateProgress, nsmbuPath, nsluPath, outputPath):
                     thingsLoaded / totalThingsToLoad)
 
                 if tilesetName not in level:
-                    raise RuntimeError(tilesetName + ' could not be found.')
+                    continue
 
                 tileset = nsmbulib.Tileset.load(level[tilesetName])
 
                 for objectNum, objectDef in objectDefs.items():
-                    objectName, newPath = objectDef['name'], objectDef['path']
-                    del objectDef['name']; del objectDef['path']
+                    try:
+                        objectName, newPath = objectDef['name'], objectDef['path']
+                        del objectDef['name']; del objectDef['path']
 
-                    export(
-                        tileset[int(objectNum)],
-                        objectName,
-                        os.path.join(outputPath, newPath),
-                        objectDef)
+                        export(
+                            tileset[int(objectNum)],
+                            objectName,
+                            os.path.join(outputPath, newPath),
+                            objectDef)
+                    except IndexError:
+                        continue
+
 
     updateProgress(_('Finished.'), 1)
 

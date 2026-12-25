@@ -149,7 +149,11 @@ def _loadTilesetArchiveData(data):
 
     # Parse tile images
     imgmain = Image.open(io.BytesIO(gtximg))
-    imgnml = Image.open(io.BytesIO(gtxnml))
+    try:
+        imgnml = Image.open(io.BytesIO(gtxnml))
+    except ValueError:
+        imgnml = Image.new("RGBA", imgmain.size, (128, 128, 255, 255))
+
     tiles = Tile._makeTiles(imgmain, imgnml, colls)
 
     # Info

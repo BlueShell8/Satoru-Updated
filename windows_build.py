@@ -1,7 +1,7 @@
 #!/usr/bin/python
 
-# Satoru - New Super Mario Bros. U Level Editor
-# Version v0.1
+# Satoru Updated - New Super Mario Bros. U Level Editor
+# Version v0.8
 # Copyright (C) 2009-2016 Treeki, Tempus, angelsl, JasonP27, Kinnay,
 # MalStar1000, RoadrunnerWMC, MrRean, Grop
 
@@ -25,8 +25,8 @@
 # Builds Satoru to a Windows binary (*.exe)
 # Use the values below to configure the release:
 
-PackageName = 'satoru_nsmbu_06'
-Version = '0.6' # This must be a valid float in string format
+PackageName = 'satoru_nsmbu_09' # This is the name of the folder that will be created in the "distrib" folder
+Version = '0.9' # This must be a valid float in string format
 
 
 ################################################################
@@ -79,8 +79,7 @@ printv('>> Directory ready!')
 
 # exclude QtWebKit to save space, plus Python stuff we don't use
 excludes = ['doctest', 'pdb', 'unittest', 'difflib', 'inspect',
-    'os2emxpath', 'posixpath', 'optpath', 'locale', 'calendar',
-    'select', 'multiprocessing', 'ssl',
+    'os2emxpath','optpath', 'multiprocessing', 
     'PyQt5.QtWebKit', 'PyQt5.QtNetwork']
 
 # Set it up
@@ -93,16 +92,18 @@ setup(
     options={
         'build_exe': {
             'excludes': excludes,
-            'packages': ['sip', 'encodings', 'encodings.hex_codec', 'encodings.utf_8'],
-            'compressed': 1,
-            'build_exe': dir_,
-            'icon': 'satorudata/win_icon.ico',
+            'includes': ['ssl'],
+            'packages': ['encodings', 'encodings.hex_codec', 'encodings.utf_8', 'ssl', 'certifi', 'py7zr'],
+           # 'compressed': 1,
+            'build_exe': dir_
             },
         },
     executables = [
         Executable(
             'satoru.py',
             base = base,
+            icon = 'satorudata/win_icon.ico',
+            targetName = 'Satoru.exe'
             ),
         ],
     )
@@ -122,13 +123,15 @@ printv('>> Done.')
 if upxFlag:
     if os.path.isfile('upx/upx.exe'):
         print('>> Found UPX, using it to compress the executables!')
+        import subprocess
         files = os.listdir(dir_)
-        upx = []
+        upx_cmd = [os.path.abspath('upx/upx.exe'), '-9', '--force']
         for f in files:
             if f.endswith('.exe') or f.endswith('.dll') or f.endswith('.pyd'):
-                upx.append('"%s/%s"' % (dir_,f))
-        os.system('upx/upx.exe -9 ' + ' '.join(upx))
+                upx_cmd.append(os.path.join(dir_, f))
+        subprocess.call(upx_cmd)
         print('>> Compression complete.')
+        
     else:
         print('>> UPX not found, binaries can\'t be compressed.')
         print('>> In order to build Satoru with UPX, place the upx.exe file into '
@@ -143,6 +146,7 @@ shutil.copytree('satorudata', dir_ + '/satorudata')
 shutil.copytree('satoruextras', dir_ + '/satoruextras')
 shutil.copy('license.txt', dir_)
 shutil.copy('readme.md', dir_)
+shutil.copy('license_short.txt', dir_)
 if not os.path.isfile(dir_ + '/libEGL.dll'):
     shutil.copy('libEGL.dll', dir_)
 print('>> Files copied!')
@@ -153,15 +157,5 @@ release.write('windows')
 release.close()
 del release
 print('>> release.txt written!')
-
-print('>> Attempting to copy VC++2008 libraries...')
-if os.path.isdir('Microsoft.VC90.CRT'):
-    shutil.copytree('Microsoft.VC90.CRT', dir_ + '/Microsoft.VC90.CRT')
-    print('>> Copied libraries!')
-else:
-    print('>> Libraries not found! The frozen executable will require the '
-          'Visual C++ 2008 runtimes to be installed in order to work.')
-    print('>> In order to automatically include the runtimes, place the '
-          'Microsoft.VC90.CRT folder into this folder.')
 
 print('>> Satoru has been frozen to %s !' % dir_)
