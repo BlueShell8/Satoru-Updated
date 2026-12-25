@@ -80,8 +80,8 @@ import sprites
 from strings import *
 
 SatoruID = 'Satoru Level Editor by Treeki, Tempus, RoadrunnerWMC, MrRean and Grop'
-SatoruVersion = '0.9'
-SatoruVersionShort = 'v0.9 (UPDATED)'
+SatoruVersion = '1.0'
+SatoruVersionShort = 'v1.0 (UPDATED)'
 UpdateURL = 'https://raw.githubusercontent.com/BlueShell8/Satoru-Updated/refs/heads/main/updates.xml'
 
 FileTypes = ''

@@ -25,8 +25,8 @@
 # Builds Satoru to a Windows binary (*.exe)
 # Use the values below to configure the release:
 
-PackageName = 'satoru_nsmbu_09' # This is the name of the folder that will be created in the "distrib" folder
-Version = '0.9' # This must be a valid float in string format
+PackageName = 'satoru_nsmbu_10' # This is the name of the folder that will be created in the "distrib" folder
+Version = '1.0' # This must be a valid float in string format
 
 
 ################################################################

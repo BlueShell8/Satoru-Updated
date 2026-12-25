@@ -3,12 +3,12 @@
 # Change the values below to change basic settings:
 
 !define Name "Satoru"
-!define InputDir "distrib\satoru_nsmbu_07"
+!define InputDir "distrib\satoru_nsmbu_10"
 !define OutputName "Satoru_Setup.exe"
 !define ExeName "Satoru.exe"
 !define Publisher "BlueShell"
 !define IconPath "satorudata\win_icon.ico"
-!define VersionStr "0.7"
+!define VersionStr "1.0"
 
 ###############################################################
 ###############################################################
